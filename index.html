@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="hr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Samostalni fan planer faza, oznaka i strelica za izmišljenu igru ROB RUN.">
+  <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAbUlEQVR4nO3S0Q0AEAwEUCtYwwIWtKgVTGAAtI27+tHk/iT30KZcqmtSAAE8A9roaj4HLCQT8H2B7xetpUxge2UacPoQlzXdHt0D8jBRwLIqQhQAbFcAvF0CKO1HgNVuApB2HQDbpRmwEkAAeCZgPryEaAtIIgAAAABJRU5ErkJggg==">
+  <title>ROB RUN — planer raida</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b111e; --panel: #131e2e; --well: #0d1625; --line: #384c63;
+      --text: #edf6ff; --muted: #b7c8db; --accent: #84f2e1; --accent-bg: #143938;
+      --lime: #e8fa95; --orange: #ffc395; --violet: #d6bfff; --danger: #ffb4be;
+      --terrain: #101c2c; --room: #1a3446; --room-edge: #4d7d91; --grid: #35516b;
+      --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
+    main { max-inline-size: 88rem; margin-inline: auto; padding: clamp(.75rem, 3vw, 2.5rem); }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(1.85rem, 4.5vw, 3.4rem); line-height: 1.07; letter-spacing: -.04em; margin-block: .25rem .55rem; }
+    h2 { font-size: 1.15rem; }
+    h3 { font-size: 1rem; }
+    .eyebrow { color: var(--accent); font: 700 .78rem/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .muted, small { color: var(--muted); }
+    .top, .phase-bar, .map-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; justify-content: space-between; }
+    .top { border-block-end: 1px solid var(--line); padding-block-end: 1rem; }
+    .controls { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+    button, .import-label, input, select, textarea { font: inherit; border: 1px solid var(--line); border-radius: .45rem; }
+    button, .import-label { padding: .45rem .75rem; min-block-size: 2.75rem; background: var(--well); color: var(--text); cursor: pointer; }
+    .import-label { display: inline-flex; align-items: center; }
+    input, select, textarea { display: block; inline-size: 100%; min-inline-size: 0; min-block-size: 2.75rem; background: var(--well); color: var(--text); padding: .45rem .6rem; }
+    textarea { resize: vertical; }
+    button:hover:not(:disabled), .import-label:hover { border-color: var(--accent); }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    :focus-visible, #import-file:focus-visible + label { outline: 3px solid var(--lime); outline-offset: 2px; }
+    .primary, [aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); font-weight: 650; }
+    .danger { color: var(--danger); }
+    .sr-only { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .phase-bar { margin-block: 1rem .7rem; }
+    .phase-bar button { max-inline-size: 100%; overflow-wrap: anywhere; }
+    .status { min-block-size: 1.65em; margin-block: .4rem .65rem; color: var(--accent); }
+    .status.error { color: var(--danger); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(17rem, 1fr); align-items: start; gap: .85rem; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: .85rem; }
+    .map-panel, .editor > section { padding: clamp(.7rem, 2vw, 1.1rem); }
+    .map-panel { min-inline-size: 0; }
+    .map-head { margin-block-end: .65rem; }
+    .map-head h2 { overflow-wrap: anywhere; }
+    .map-frame { background: var(--well); border: 1px solid var(--line); border-radius: .55rem; overflow: hidden; }
+    #map { display: block; inline-size: 100%; block-size: auto; cursor: crosshair; }
+    .room { fill: var(--room); stroke: var(--room-edge); stroke-width: 2; }
+    .room-label { fill: var(--muted); font: 700 16px var(--mono); letter-spacing: .05em; text-anchor: middle; }
+    .map-number { fill: var(--bg); font: 800 15px var(--mono); text-anchor: middle; dominant-baseline: central; }
+    .marker-dot { stroke: var(--well); stroke-width: 2; }
+    .kind-uloga { fill: var(--violet); background: var(--violet); }
+    .kind-zadatak { fill: var(--orange); background: var(--orange); }
+    .kind-tocka { fill: var(--accent); background: var(--accent); }
+    .legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-block-start: .7rem; color: var(--muted); }
+    .swatch { display: inline-block; inline-size: .68em; block-size: .68em; border-radius: 50%; margin-inline-end: .4em; }
+    .editor { display: grid; gap: .75rem; min-inline-size: 0; }
+    .editor h2 { margin-block-end: .5rem; }
+    .fields, .rows { display: grid; gap: .55rem; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+    label { font-weight: 550; overflow-wrap: anywhere; }
+    .rows { padding: 0; margin: .7rem 0 0; list-style: none; }
+    .rows li { padding: .55rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--well); overflow-wrap: anywhere; }
+    .rows li .controls { margin-block-start: .4rem; }
+    .rows p { color: var(--muted); font-size: .88rem; }
+    .spaced { margin-block-start: .65rem; }
+    footer { color: var(--muted); margin-block-start: 1rem; font-size: .9rem; }
+    @media (max-width: 53rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Fan projekt · planer igre</p>
+        <h1>ROB RUN — planer raida</h1>
+        <p class="muted">Označi točke na izmišljenoj karti i podijeli plan kao JSON.</p>
+      </div>
+      <div class="controls">
+        <button id="new-plan" type="button">Novi plan</button>
+        <input id="import-file" class="sr-only" type="file" accept=".json,application/json">
+        <label class="import-label" for="import-file">Uvezi JSON</label>
+        <button id="export" class="primary" type="button">Izvezi JSON</button>
+      </div>
+    </header>
+    <nav class="phase-bar" aria-label="Faze raida">
+      <div id="phase-tabs" class="controls" role="group" aria-label="Odaberi fazu"></div>
+      <button id="add-phase" type="button">Dodaj fazu</button>
+    </nav>
+    <p id="status" class="status" role="status" aria-live="polite">Učitan je primjer „Neonska stanica”.</p>
+    <div class="layout">
+      <section class="panel map-panel" aria-labelledby="map-heading">
+        <div class="map-head">
+          <h2 id="map-heading">Neonska stanica</h2>
+          <span class="eyebrow">Demo teren · mreža 0–100</span>
+        </div>
+        <div class="map-frame">
+          <svg id="map" viewBox="0 0 800 500" role="img" aria-labelledby="svg-title svg-desc">
+            <title id="svg-title">Izmišljeni teren — četiri zone</title>
+            <desc id="svg-desc">Oznake i strelice trenutne faze navedene su u obrascima uz kartu. Položaj možeš zadati poljima X i Y.</desc>
+            <defs>
+              <pattern id="grid" x="40" y="40" width="72" height="42" patternUnits="userSpaceOnUse">
+                <path d="M0 42V0H72" fill="none" stroke="var(--grid)" stroke-width="1.4"/>
+              </pattern>
+              <marker id="arrowhead" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="12" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+                <path d="M0 0 12 5 0 10Z" fill="var(--lime)"/>
+              </marker>
+            </defs>
+            <rect x="40" y="40" width="720" height="420" rx="10" fill="var(--terrain)"/>
+            <rect x="40" y="40" width="720" height="420" rx="10" fill="url(#grid)" stroke="var(--grid)"/>
+            <path d="M173 190H610V374M410 190V250H610" fill="none" stroke="var(--grid)" stroke-width="28" stroke-linejoin="round"/>
+            <path class="room" d="M102 117H210L243 151V221H92V142Z"/>
+            <path class="room" d="M351 191H454L482 225V300H329V217Z"/>
+            <path class="room" d="M547 107H664L687 130V207H547Z"/>
+            <path class="room" d="M539 331H673V393L645 420H526V352Z"/>
+            <g class="room-label" aria-hidden="true">
+              <text x="168" y="148">PLATFORMA</text><text x="406" y="223">ARKADA</text>
+              <text x="616" y="138">DVORANA</text><text x="599" y="356">PORTAL</text>
+            </g>
+            <g id="arrow-layer"></g><g id="marker-layer"></g>
+            <circle id="cursor" r="19" fill="none" stroke="var(--lime)" stroke-width="2" stroke-dasharray="4 3" visibility="hidden"/>
+          </svg>
+        </div>
+        <div class="legend" aria-label="Legenda oznaka">
+          <span><i class="swatch kind-uloga"></i>Uloga</span>
+          <span><i class="swatch kind-zadatak"></i>Zadatak</span>
+          <span><i class="swatch kind-tocka"></i>Točka</span>
+        </div>
+        <p class="spaced muted">Klikni ili dodirni kartu za odabir položaja oznake. Za rad tipkovnicom koristi polja X i Y.</p>
+      </section>
+      <aside class="editor" aria-label="Uređivanje plana">
+        <section class="panel" aria-labelledby="phase-heading">
+          <h2 id="phase-heading">Plan i faza</h2>
+          <form id="phase-form" class="fields">
+            <label>Naziv plana <input id="plan-name" required maxlength="80"></label>
+            <label>Naziv faze <input id="phase-name" required maxlength="60"></label>
+            <label>Bilješka faze <textarea id="phase-note" rows="2" maxlength="500"></textarea></label>
+            <div class="controls">
+              <button class="primary" type="submit">Spremi nazive i bilješku</button>
+              <button id="remove-phase" class="danger" type="button">Obriši fazu</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel" aria-labelledby="marker-heading">
+          <h2 id="marker-heading">Oznake</h2>
+          <form id="marker-form" class="fields">
+            <label>Naziv oznake <input id="marker-name" required maxlength="80"></label>
+            <label>Vrsta oznake
+              <select id="marker-kind">
+                <option value="uloga">Uloga</option>
+                <option value="zadatak">Zadatak</option>
+                <option value="tocka">Točka</option>
+              </select>
+            </label>
+            <div class="pair">
+              <label>X (0–100) <input id="marker-x" type="number" min="0" max="100" step="1" inputmode="numeric" required></label>
+              <label>Y (0–100) <input id="marker-y" type="number" min="0" max="100" step="1" inputmode="numeric" required></label>
+            </div>
+            <div class="controls">
+              <button id="save-marker" class="primary" type="submit">Dodaj oznaku</button>
+              <button id="cancel-marker" type="button" hidden>Odustani</button>
+            </div>
+          </form>
+          <p id="no-markers" class="muted spaced">Nema oznaka u ovoj fazi.</p>
+          <ol id="marker-list" class="rows" aria-label="Popis oznaka"></ol>
+        </section>
+        <section class="panel" aria-labelledby="arrow-heading">
+          <h2 id="arrow-heading">Strelice</h2>
+          <form id="arrow-form" class="fields">
+            <p id="arrow-help" class="muted">Za strelicu trebaju dvije oznake na različitim položajima.</p>
+            <div class="pair">
+              <label>Od <select id="arrow-from" aria-describedby="arrow-help"></select></label>
+              <label>Do <select id="arrow-to" aria-describedby="arrow-help"></select></label>
+            </div>
+            <div><button id="add-arrow" class="primary" type="submit">Dodaj strelicu</button></div>
+          </form>
+          <p id="no-arrows" class="muted spaced">Nema strelica u ovoj fazi.</p>
+          <ul id="arrow-list" class="rows" aria-label="Popis strelica"></ul>
+        </section>
+      </aside>
+    </div>
+    <footer>Neslužbeni fan projekt za izmišljenu igru ROB RUN (Kefir). Nema službenih karata ni materijala. Promjene nisu trajno spremljene dok ne izvezeš JSON.</footer>
+  </main>
+  <script>
+    "use strict";
+    const limits = { bytes: 512 * 1024, phases: 10, markers: 40, arrows: 60 };
+    const kinds = new Map([["uloga", "Uloga"], ["zadatak", "Zadatak"], ["tocka", "Točka"]]);
+    const emptyPhase = name => ({ name, note: "", markers: [], arrows: [] });
+    const emptyPlan = () => ({ version: 1, title: "Novi ROB RUN plan", phases: [emptyPhase("Prva faza")] });
+    const sample = {
+      version: 1,
+      title: "Primjer: Neonska stanica",
+      phases: [
+        { name: "Okupljanje", note: "Demo: sastanite se na platformi pa prijeđite do arkade.",
+          markers: [
+            { id: 1, name: "Okupi ekipu", kind: "uloga", x: 18, y: 33 },
+            { id: 2, name: "Mjesto susreta", kind: "tocka", x: 51, y: 52 }
+          ], arrows: [{ from: 1, to: 2 }] },
+        { name: "Izazov", note: "Demo: potražite kristale u dvorani.",
+          markers: [{ id: 1, name: "Provjeri kristale", kind: "zadatak", x: 80, y: 30 }], arrows: [] },
+        { name: "Završetak", note: "Demo: nađite se kod portala.",
+          markers: [{ id: 1, name: "Portal", kind: "tocka", x: 78, y: 82 }], arrows: [] }
+      ]
+    };
+    const fields = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
+      Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
+    const validText = (value, max, required = true) =>
+      typeof value === "string" && value.length <= max && (required
+        ? Boolean(value.trim()) && !/[\x00-\x1F\x7F]/.test(value)
+        : !/[\x00-\x08\x0B-\x1F\x7F]/.test(value));
+    const validCoordinate = value => Number.isInteger(value) && value >= 0 && value <= 100;
+    const validId = value => Number.isInteger(value) && value > 0 && value <= 9999;
+    const samePoint = (a, b) => a.x === b.x && a.y === b.y;
+    const arrowKey = (from, to) => `${from}:${to}`;
+    const validatePlan = value => {
+      if (!fields(value, ["version", "title", "phases"]) || value.version !== 1 ||
+          !validText(value.title, 80) || !Array.isArray(value.phases) ||
+          value.phases.length < 1 || value.phases.length > limits.phases) return false;
+      return value.phases.every(phase => {
+        if (!fields(phase, ["name", "note", "markers", "arrows"]) || !validText(phase.name, 60) ||
+            !validText(phase.note, 500, false) || !Array.isArray(phase.markers) ||
+            phase.markers.length > limits.markers || !Array.isArray(phase.arrows) ||
+            phase.arrows.length > limits.arrows) return false;
+        const points = new Map();
+        for (const point of phase.markers) {
+          if (!fields(point, ["id", "name", "kind", "x", "y"]) || !validId(point.id) ||
+              points.has(point.id) || !validText(point.name, 80) || !kinds.has(point.kind) ||
+              !validCoordinate(point.x) || !validCoordinate(point.y)) return false;
+          points.set(point.id, point);
+        }
+        const pairs = new Set();
+        for (const arrow of phase.arrows) {
+          if (!fields(arrow, ["from", "to"]) || !points.has(arrow.from) || !points.has(arrow.to) ||
+              samePoint(points.get(arrow.from), points.get(arrow.to))) return false;
+          const key = arrowKey(arrow.from, arrow.to);
+          if (pairs.has(key)) return false;
+          pairs.add(key);
+        }
+        return true;
+      });
+    };
+    function parsePlan(raw) {
+      if (new Blob([raw]).size > limits.bytes) throw new Error("Datoteka je veća od 512 KiB.");
+      let value;
+      try { value = JSON.parse(raw); }
+      catch { throw new Error("Datoteka nije valjan JSON."); }
+      if (!validatePlan(value)) throw new Error("Datoteka nije valjan ROB RUN plan verzije 1.");
+      return value;
+    }
+    const toMap = ({ x, y }) => ({ x: 40 + 7.2 * x, y: 40 + 4.2 * y });
+    const toGrid = ({ x, y }) => ({ x: Math.round((x - 40) / 7.2), y: Math.round((y - 40) / 4.2) });
+    const nextId = markers => {
+      const ids = new Set(markers.map(marker => marker.id));
+      let id = 1;
+      while (ids.has(id)) id++;
+      return id;
+    };
+    const arrowLine = (start, end, reverse) => {
+      const a = toMap(start), b = toMap(end);
+      const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
+      const ux = dx / distance, uy = dy / distance;
+      const inset = Math.min(15, distance / 4), offset = reverse ? Math.min(6, distance / 4) : 0;
+      return {
+        x1: a.x + ux * inset - uy * offset, y1: a.y + uy * inset + ux * offset,
+        x2: b.x - ux * inset - uy * offset, y2: b.y - uy * inset + ux * offset
+      };
+    };
+
+    const $ = id => document.getElementById(id);
+    const map = $("map"), svgNS = "http://www.w3.org/2000/svg";
+    const svg = (tag, attrs) => {
+      const el = document.createElementNS(svgNS, tag);
+      for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+      return el;
+    };
+    const textEl = (tag, text) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      return el;
+    };
+    function action(label, title, fn, dangerous = false) {
+      const button = textEl("button", label);
+      button.type = "button";
+      if (dangerous) button.className = "danger";
+      if (title) button.setAttribute("aria-label", title);
+      button.addEventListener("click", fn);
+      return button;
+    }
+    function notice(message, error = false) {
+      $("status").textContent = message;
+      $("status").classList.toggle("error", error);
+    }
+    let plan = sample, phaseIndex = 0, editedMarker = null;
+    const current = () => plan.phases[phaseIndex];
+    const markLabel = marker => `${current().markers.indexOf(marker) + 1}. ${marker.name}`;
+    const findMarker = id => current().markers.find(marker => marker.id === id);
+    function readCoordinates() {
+      const x = $("marker-x").valueAsNumber, y = $("marker-y").valueAsNumber;
+      return validCoordinate(x) && validCoordinate(y) ? { x, y } : null;
+    }
+    function updateCursor() {
+      const point = readCoordinates();
+      const cursor = $("cursor");
+      cursor.setAttribute("visibility", point ? "visible" : "hidden");
+      if (point) {
+        const { x, y } = toMap(point);
+        cursor.setAttribute("cx", x);
+        cursor.setAttribute("cy", y);
+      }
+    }
+    function resetMarker() {
+      editedMarker = null;
+      $("marker-form").reset();
+      $("save-marker").textContent = "Dodaj oznaku";
+      $("cancel-marker").hidden = true;
+      updateCursor();
+    }
+    function renderMap() {
+      $("map-heading").textContent = plan.title;
+      const arrows = $("arrow-layer"), markers = $("marker-layer");
+      arrows.replaceChildren();
+      markers.replaceChildren();
+      const pairs = new Set(current().arrows.map(arrow => arrowKey(arrow.from, arrow.to)));
+      for (const { from, to } of current().arrows) {
+        arrows.append(svg("line", { ...arrowLine(findMarker(from), findMarker(to), pairs.has(arrowKey(to, from))),
+          stroke: "var(--lime)", "stroke-width": 3, "marker-end": "url(#arrowhead)" }));
+      }
+      current().markers.forEach((marker, index) => {
+        const { x, y } = toMap(marker);
+        const group = svg("g", {});
+        const title = svg("title", {});
+        title.textContent = markLabel(marker);
+        const number = svg("text", { x, y, class: "map-number" });
+        number.textContent = index + 1;
+        group.append(title, svg("circle", { cx: x, cy: y, r: 13, class: `marker-dot kind-${marker.kind}` }), number);
+        markers.append(group);
+      });
+    }
+    function renderTabs() {
+      $("phase-tabs").replaceChildren(...plan.phases.map((phase, index) => {
+        const button = action(`${index + 1}. ${phase.name}`, "", () => {
+          if (phaseIndex === index) return;
+          if (!allowDiscardForm()) return;
+          phaseIndex = index;
+          renderPhase();
+          $("phase-tabs").children[index].focus();
+          notice(`Faza: ${current().name}.`);
+        });
+        button.setAttribute("aria-pressed", String(index === phaseIndex));
+        return button;
+      }));
+      $("add-phase").disabled = plan.phases.length >= limits.phases;
+      $("remove-phase").disabled = plan.phases.length === 1;
+    }
+    function renderArrows() {
+      const from = $("arrow-from"), to = $("arrow-to");
+      const oldFrom = from.value, oldTo = to.value;
+      const options = () => current().markers.map(marker => new Option(markLabel(marker), marker.id));
+      from.replaceChildren(...options());
+      to.replaceChildren(...options());
+      if (findMarker(Number(oldFrom))) from.value = oldFrom;
+      const alternate = current().markers.find(marker => String(marker.id) !== from.value);
+      if (oldTo !== from.value && findMarker(Number(oldTo))) to.value = oldTo;
+      else if (alternate) to.value = String(alternate.id);
+      const enough = current().markers.length >= 2;
+      from.disabled = to.disabled = !enough;
+      $("add-arrow").disabled = !enough || current().arrows.length >= limits.arrows;
+      $("no-arrows").hidden = current().arrows.length > 0;
+      $("arrow-list").replaceChildren(...current().arrows.map((arrow, index) => {
+        const label = `${markLabel(findMarker(arrow.from))} → ${markLabel(findMarker(arrow.to))}`;
+        const row = textEl("li", label);
+        const controls = textEl("div", "");
+        controls.className = "controls";
+        controls.append(action("Obriši", `Obriši strelicu: ${label}`, () => {
+          current().arrows.splice(index, 1);
+          renderArrows();
+          renderMap();
+          ($("add-arrow").disabled ? $("marker-name") : $("add-arrow")).focus();
+          notice("Strelica je obrisana.");
+        }, true));
+        row.append(controls);
+        return row;
+      }));
+    }
+    function renderMarkers() {
+      $("save-marker").disabled = editedMarker === null && current().markers.length >= limits.markers;
+      $("no-markers").hidden = current().markers.length > 0;
+      $("marker-list").replaceChildren(...current().markers.map(marker => {
+        const label = markLabel(marker);
+        const row = textEl("li", "");
+        const controls = textEl("div", "");
+        controls.className = "controls";
+        controls.append(
+          action("Uredi", `Uredi oznaku: ${label}`, () => {
+            if (!allowDiscardMarker()) return;
+            editedMarker = marker.id;
+            $("marker-name").value = marker.name;
+            $("marker-kind").value = marker.kind;
+            $("marker-x").value = marker.x;
+            $("marker-y").value = marker.y;
+            $("save-marker").disabled = false;
+            $("save-marker").textContent = "Spremi oznaku";
+            $("cancel-marker").hidden = false;
+            $("marker-name").focus();
+            updateCursor();
+            notice(`Uređuješ oznaku: ${marker.name}.`);
+          }),
+          action("Obriši", `Obriši oznaku: ${label}`, () => {
+            const linked = current().arrows.some(arrow => arrow.from === marker.id || arrow.to === marker.id);
+            if (!confirm(linked ? "Obrisati oznaku i povezane strelice?" : "Obrisati ovu oznaku?")) return;
+            current().markers = current().markers.filter(point => point.id !== marker.id);
+            current().arrows = current().arrows.filter(arrow => arrow.from !== marker.id && arrow.to !== marker.id);
+            if (editedMarker === marker.id) resetMarker();
+            renderMarkers();
+            $("marker-name").focus();
+            notice(linked ? "Oznaka i vezane strelice su obrisane." : "Oznaka je obrisana.");
+          }, true)
+        );
+        row.append(textEl("strong", label), textEl("p", `${kinds.get(marker.kind)} · X ${marker.x}, Y ${marker.y}`), controls);
+        return row;
+      }));
+      renderArrows();
+      renderMap();
+    }
+    function renderPhase() {
+      $("plan-name").value = plan.title;
+      $("phase-name").value = current().name;
+      $("phase-note").value = current().note;
+      resetMarker();
+      renderTabs();
+      renderMarkers();
+    }
+    const hasPhaseDraft = () => $("plan-name").value !== plan.title ||
+      $("phase-name").value !== current().name || $("phase-note").value !== current().note;
+    const hasMarkerDraft = () => {
+      const existing = findMarker(editedMarker);
+      return existing
+        ? $("marker-name").value !== existing.name || $("marker-kind").value !== existing.kind ||
+          $("marker-x").valueAsNumber !== existing.x || $("marker-y").valueAsNumber !== existing.y
+        : Boolean($("marker-name").value || $("marker-x").value || $("marker-y").value || $("marker-kind").selectedIndex);
+    };
+    const allowDiscardMarker = () => !hasMarkerDraft() || confirm("Odbaciti nespremljene promjene oznake?");
+    const allowDiscardForm = () => !(hasPhaseDraft() || hasMarkerDraft()) ||
+      confirm("Odbaciti nespremljene promjene u obrascima?");
+
+    $("phase-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const title = $("plan-name").value.trim(), name = $("phase-name").value.trim();
+      const note = $("phase-note").value;
+      if (!validText(title, 80) || !validText(name, 60) || !validText(note, 500, false)) {
+        return notice("Provjeri nazive i bilješku (običan tekst unutar dopuštene duljine).", true);
+      }
+      plan.title = $("plan-name").value = title;
+      current().name = $("phase-name").value = name;
+      current().note = note;
+      renderTabs();
+      renderMap();
+      notice("Nazivi i bilješka su ažurirani.");
+    });
+    $("add-phase").addEventListener("click", () => {
+      if (plan.phases.length >= limits.phases || !allowDiscardForm()) return;
+      plan.phases.push(emptyPhase(`Nova faza ${plan.phases.length + 1}`));
+      phaseIndex = plan.phases.length - 1;
+      renderPhase();
+      $("phase-name").focus();
+      notice("Faza je dodana.");
+    });
+    $("remove-phase").addEventListener("click", () => {
+      if (plan.phases.length < 2 ||
+          !confirm(`Obrisati fazu „${current().name}”, sve njezine oznake i strelice te odbaciti nespremljene izmjene?`)) return;
+      plan.phases.splice(phaseIndex, 1);
+      phaseIndex = Math.min(phaseIndex, plan.phases.length - 1);
+      renderPhase();
+      $("phase-tabs").children[phaseIndex].focus();
+      notice("Faza je obrisana.");
+    });
+    $("marker-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const name = $("marker-name").value.trim(), kind = $("marker-kind").value, coordinate = readCoordinates();
+      if (!validText(name, 80) || !coordinate || !kinds.has(kind)) return notice("Upiši valjan naziv i cijele koordinate od 0 do 100.", true);
+      if (editedMarker === null && current().markers.length >= limits.markers) return;
+      const marker = { id: editedMarker ?? nextId(current().markers), name, kind, ...coordinate };
+      if (editedMarker !== null) {
+        const conflict = current().arrows.some(({ from, to }) =>
+          (from === marker.id && samePoint(marker, findMarker(to))) ||
+          (to === marker.id && samePoint(marker, findMarker(from))));
+        if (conflict) return notice("Krajevi strelice ne mogu biti na istom položaju. Pomakni oznaku ili obriši strelicu.", true);
+        Object.assign(findMarker(editedMarker), marker);
+      } else {
+        current().markers.push(marker);
+      }
+      const updated = editedMarker !== null;
+      resetMarker();
+      renderMarkers();
+      $("marker-name").focus();
+      notice(updated ? "Oznaka je ažurirana." : "Oznaka je dodana.");
+    });
+    $("cancel-marker").addEventListener("click", () => {
+      resetMarker();
+      $("save-marker").disabled = current().markers.length >= limits.markers;
+      $("marker-name").focus();
+      notice("Uređivanje oznake je otkazano.");
+    });
+    for (const id of ["marker-x", "marker-y"]) $(id).addEventListener("input", updateCursor);
+    map.addEventListener("click", event => {
+      const transform = map.getScreenCTM();
+      if (!transform) return;
+      const point = map.createSVGPoint();
+      point.x = event.clientX;
+      point.y = event.clientY;
+      const chosen = point.matrixTransform(transform.inverse());
+      if (chosen.x < 40 || chosen.x > 760 || chosen.y < 40 || chosen.y > 460) return;
+      const { x, y } = toGrid(chosen);
+      $("marker-x").value = x;
+      $("marker-y").value = y;
+      updateCursor();
+      notice(`Odabran je položaj X ${x}, Y ${y}.`);
+    });
+    $("arrow-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const from = Number($("arrow-from").value), to = Number($("arrow-to").value);
+      if (!findMarker(from) || !findMarker(to) || samePoint(findMarker(from), findMarker(to))) {
+        return notice("Odaberi dvije oznake na različitim položajima.", true);
+      }
+      if (current().arrows.some(arrow => arrow.from === from && arrow.to === to)) return notice("Ta strelica već postoji.", true);
+      if (current().arrows.length >= limits.arrows) return;
+      current().arrows.push({ from, to });
+      renderArrows();
+      renderMap();
+      notice("Strelica je dodana.");
+    });
+    let importRequest = 0;
+    $("new-plan").addEventListener("click", () => {
+      if (!confirm("Zamijeniti trenutni plan praznim? Ako ga želiš zadržati, prvo ga izvezi.")) return;
+      importRequest++;
+      plan = emptyPlan();
+      phaseIndex = 0;
+      renderPhase();
+      $("plan-name").focus();
+      notice("Otvoren je prazan plan.");
+    });
+    $("export").addEventListener("click", () => {
+      if ((hasPhaseDraft() || hasMarkerDraft()) &&
+          !confirm("Nespremljene promjene u obrascima neće biti u izvezenom planu. Izvesti plan bez njih?")) return;
+      const file = new Blob([JSON.stringify(plan)], { type: "application/json" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "robrun-plan.json";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      notice("Pokrenuto je preuzimanje plana.");
+    });
+    $("import-file").addEventListener("change", async event => {
+      const input = event.currentTarget, file = input.files[0];
+      input.value = "";
+      if (!file) return;
+      const request = ++importRequest;
+      if (file.size > limits.bytes) return notice("Datoteka je veća od 512 KiB.", true);
+      let bytes, raw;
+      try { bytes = await file.arrayBuffer(); }
+      catch {
+        if (request === importRequest) notice("Čitanje datoteke nije uspjelo.", true);
+        return;
+      }
+      if (request !== importRequest) return;
+      try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+      catch { return notice("Datoteka nije čitljiva kao UTF-8 tekst.", true); }
+      let next;
+      try { next = parsePlan(raw); }
+      catch (error) { return notice(error.message, true); }
+      if (!confirm("Uvesti plan i zamijeniti trenutni?")) return;
+      plan = next;
+      phaseIndex = 0;
+      renderPhase();
+      notice("Plan je uvezen.");
+    });
+    renderPhase();
+  </script>
+</body>
+</html>
